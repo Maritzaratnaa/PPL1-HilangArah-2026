@@ -138,8 +138,14 @@ export const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
       },
       {
         target: '[data-guide="btn-accessibility"]',
-        title: "Pengaturan Tampilan",
-        description: "Atur ukuran teks serta tema kontras tinggi atau gelap.",
+        title: "Mode Tampilan",
+        description: "Ganti mode tema antara terang, gelap, atau kontras tinggi.",
+        position: "bottom",
+      },
+      {
+        target: '[data-guide="btn-font-size"]',
+        title: "Ukuran Teks",
+        description: "Sesuaikan perbesaran teks agar nyaman dibaca saat bernavigasi.",
         position: "bottom",
       },
       {

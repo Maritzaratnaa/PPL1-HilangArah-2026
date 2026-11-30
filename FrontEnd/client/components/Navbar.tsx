@@ -58,7 +58,7 @@ function FontSizeControl() {
       <Button
         variant="ghost"
         size="icon"
-        className="h-11 w-11 high-contrast:border-2 high-contrast:border-primary"
+        className="h-10 w-10 high-contrast:border-2 high-contrast:border-primary"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Atur Ukuran Teks"
         title="Atur Ukuran Teks"
@@ -316,8 +316,10 @@ export function Navbar() {
             </Button>
 
             <InstallAppButton />
-            <div data-guide="btn-accessibility" className="flex items-center gap-1">
+            <div data-guide="btn-accessibility" className="flex items-center">
               <ThemeToggle />
+            </div>
+            <div data-guide="btn-font-size" className="flex items-center">
               <FontSizeControl />
             </div>
           </div>

@@ -62,6 +62,9 @@ export function StepGuide({
     left: 0,
   });
   const [isCentered, setIsCentered] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 640 : false
+  );
 
   const cardRef = useRef<HTMLDivElement>(null);
   const userEmail = getCurrentUserEmail();
@@ -113,8 +116,12 @@ export function StepGuide({
       });
     }
 
+    const DESKTOP_MAX_CARD_WIDTH = 380;
+    const mobile = window.innerWidth < 640;
+    setIsMobile(mobile);
+
     const updatedRect = element.getBoundingClientRect();
-    const pad = currentStep.highlightPadding ?? (window.innerWidth < 640 ? 4 : 8);
+    const pad = currentStep.highlightPadding ?? (mobile ? 4 : 8);
 
     const box: TargetBox = {
       top: updatedRect.top,
@@ -131,12 +138,14 @@ export function StepGuide({
     const cardEl = cardRef.current;
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const cardWidth = cardEl ? cardEl.offsetWidth : Math.min(350, viewportWidth - 28);
+    const cardWidth = mobile
+      ? viewportWidth - 24
+      : Math.min(DESKTOP_MAX_CARD_WIDTH, viewportWidth - 32);
     const cardHeight = cardEl ? cardEl.offsetHeight : 210;
     const margin = 12;
 
     // Khusus perangkat mobile (layar < 640px)
-    if (viewportWidth < 640) {
+    if (mobile) {
       let mobileTop = 16;
       if (box.top > viewportHeight / 2) {
         // Target berada di area bawah layar -> letakkan kartu di atas target
@@ -368,7 +377,7 @@ export function StepGuide({
           {/* Floating Tooltip / Popover Card */}
           <div
             ref={cardRef}
-            className={`fixed z-[99995] max-h-[85vh] overflow-y-auto rounded-2xl p-4 sm:p-5 ${cardStyle}`}
+            className={`fixed z-[99995] max-h-[85vh] overflow-y-auto overflow-x-hidden rounded-2xl p-4 sm:p-5 box-border ${cardStyle}`}
             style={
               isCentered || !targetBox
                 ? {
@@ -377,7 +386,7 @@ export function StepGuide({
                     transform: "translate(-50%, -50%)",
                     width: "min(92vw, 420px)",
                   }
-                : window.innerWidth < 640
+                : isMobile
                 ? {
                     top: popoverPos.top,
                     left: 12,
@@ -387,7 +396,8 @@ export function StepGuide({
                 : {
                     top: popoverPos.top,
                     left: popoverPos.left,
-                    width: "min(92vw, 380px)",
+                    width: "min(calc(100vw - 32px), 380px)",
+                    maxWidth: "380px",
                   }
             }
           >
@@ -440,11 +450,14 @@ export function StepGuide({
               </p>
             </div>
 
-            {/* Footer Navigation: Dots & Buttons (Fully Responsive on Mobile) */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-border">
-              {/* Baris 1 di HP / Kiri di Desktop: Dots Indikator & Tombol Lewati */}
-              <div className="flex items-center justify-between w-full sm:w-auto">
-                <div className="flex items-center gap-1 py-1 overflow-x-auto max-w-[200px] sm:max-w-none">
+            {/* Footer Navigation: Dots & Buttons (Fully Responsive on Mobile & Laptop) */}
+            <div className="flex flex-col gap-2.5 pt-3 border-t border-border">
+              {/* Baris 1: Dots Indikator & Tombol Lewati */}
+              <div className="flex items-center justify-between gap-2 w-full">
+                <div
+                  className="flex items-center gap-1.5 py-0.5 overflow-x-auto max-w-[75%]"
+                  aria-label={`Langkah ${activeStep + 1} dari ${steps.length}`}
+                >
                   {steps.map((_, i) => (
                     <span
                       key={i}
@@ -460,37 +473,27 @@ export function StepGuide({
                     />
                   ))}
                 </div>
+
                 {!isLast && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleDismiss}
-                    className="text-xs text-muted-foreground hover:text-foreground h-7 px-2 sm:hidden shrink-0"
+                    className="text-xs text-muted-foreground hover:text-foreground h-7 px-2 shrink-0 font-medium"
                   >
                     Lewati
                   </Button>
                 )}
               </div>
 
-              {/* Baris 2 di HP / Kanan di Desktop: Tombol Kembali & Lanjut */}
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                {!isLast && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleDismiss}
-                    className="text-xs text-muted-foreground hover:text-foreground h-8 px-2.5 hidden sm:inline-flex"
-                  >
-                    Lewati
-                  </Button>
-                )}
-
+              {/* Baris 2: Tombol Aksi Navigasi (Kembali & Lanjut / Selesai) */}
+              <div className="flex items-center gap-2 w-full justify-end">
                 {!isFirst && (
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={handlePrev}
-                    className="text-xs flex items-center justify-center gap-1 h-8 px-3 flex-1 sm:flex-initial"
+                    className="text-xs flex items-center justify-center gap-1.5 h-8 px-3.5 flex-1 sm:flex-initial min-w-[80px]"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>Kembali</span>
@@ -500,7 +503,7 @@ export function StepGuide({
                 <Button
                   size="sm"
                   onClick={handleNext}
-                  className={`text-xs font-bold flex items-center justify-center gap-1 h-8 px-3.5 flex-1 sm:flex-initial shadow-sm ${
+                  className={`text-xs font-bold flex items-center justify-center gap-1.5 h-8 px-4 flex-1 sm:flex-initial min-w-[90px] shadow-sm ${
                     isHC
                       ? "bg-[#ffff00] text-black hover:bg-[#ffff00]/90"
                       : "bg-primary text-primary-foreground hover:bg-primary/90"
