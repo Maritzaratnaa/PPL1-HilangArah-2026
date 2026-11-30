@@ -370,26 +370,15 @@ export default function RouteMap() {
   };
 
   useEffect(() => {
-    const promptSeen = sessionStorage.getItem("arahin_location_prompt_seen");
-    if (!promptSeen) {
-      if (navigator.permissions) {
-        navigator.permissions
-          .query({ name: "geolocation" })
-          .then((res) => {
-            if (res.state === "prompt") {
-              setShowLocationPrompt(true);
-            } else if (res.state === "granted") {
-              requestUserLocation();
-            }
-          })
-          .catch(() => {
-            setShowLocationPrompt(true);
-          });
-      } else {
+    try {
+      const promptSeen = sessionStorage.getItem("arahin_location_prompt_seen");
+      if (!promptSeen) {
         setShowLocationPrompt(true);
+      } else if (sessionStorage.getItem("arahin_location_permission") === "granted") {
+        requestUserLocation();
       }
-    } else if (sessionStorage.getItem("arahin_location_permission") === "granted") {
-      requestUserLocation();
+    } catch {
+      setShowLocationPrompt(true);
     }
   }, []);
 

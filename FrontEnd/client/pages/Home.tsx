@@ -6,6 +6,7 @@ import { AlertCircle, Star, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIsHighContrast } from "@/hooks/useTheme";
 import { StepGuide } from "@/components/StepGuide";
+import { LocationPermissionPrompt } from "@/components/LocationPermissionPrompt";
 
 export default function Home() {
   const navigate = useNavigate();
@@ -35,6 +36,21 @@ export default function Home() {
   const [hasPendingPayment, setHasPendingPayment] = useState(false);
   const [totalReports, setTotalReports] = useState(0);
   const [processedReports, setProcessedReports] = useState(0);
+  const [showLocationPrompt, setShowLocationPrompt] = useState(false);
+
+  useEffect(() => {
+    try {
+      const seen = sessionStorage.getItem("arahin_location_prompt_seen");
+      if (!seen) {
+        const t = setTimeout(() => {
+          setShowLocationPrompt(true);
+        }, 500);
+        return () => clearTimeout(t);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
 
   const statusMap: Record<string, { label: string; style: string }> = {
     "elderly": { label: "Lansia (60+)", style: "bg-yellow-100/20 text-yellow-300 border-yellow-300/50" },
@@ -466,6 +482,12 @@ export default function Home() {
 
       {/* Step Guide Pengenalan Tombol Halaman Utama */}
       <StepGuide moduleName="home" />
+
+      {/* Permission Prompt Akses Lokasi (Testing & Session-Only) */}
+      <LocationPermissionPrompt
+        isOpen={showLocationPrompt}
+        onClose={() => setShowLocationPrompt(false)}
+      />
     </div>
   );
 }
