@@ -13,6 +13,7 @@ import {
   ROUTE_MAP_MOBILE_STEPS,
   ROUTE_MAP_DESKTOP_STEPS,
 } from "@/components/StepGuide";
+import { LocationPermissionPrompt } from "@/components/LocationPermissionPrompt";
 import {
   ArrowLeft,
   Loader2,
@@ -349,7 +350,9 @@ export default function RouteMap() {
   const location = useLocation();
   const navigate = useNavigate();
   const [userPos, setUserPos] = useState<google.maps.LatLngLiteral | null>(null);
-  useEffect(() => {
+  const [showLocationPrompt, setShowLocationPrompt] = useState(false);
+
+  const requestUserLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -364,6 +367,30 @@ export default function RouteMap() {
         { enableHighAccuracy: true }
       );
     }
+  };
+
+  useEffect(() => {
+    const promptSeen = sessionStorage.getItem("arahin_location_prompt_seen");
+    if (!promptSeen) {
+      if (navigator.permissions) {
+        navigator.permissions
+          .query({ name: "geolocation" })
+          .then((res) => {
+            if (res.state === "prompt") {
+              setShowLocationPrompt(true);
+            } else if (res.state === "granted") {
+              requestUserLocation();
+            }
+          })
+          .catch(() => {
+            setShowLocationPrompt(true);
+          });
+      } else {
+        setShowLocationPrompt(true);
+      }
+    } else if (sessionStorage.getItem("arahin_location_permission") === "granted") {
+      requestUserLocation();
+    }
   }, []);
 
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -374,27 +401,8 @@ export default function RouteMap() {
     if (map && userPos) {
       map.panTo(userPos);
       map.setZoom(16);
-    } else if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const pos = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          };
-          setUserPos(pos);
-          if (map) {
-            map.panTo(pos);
-            map.setZoom(16);
-          }
-        },
-        (error) => {
-          console.error("Gagal mengambil posisi pengguna:", error.message);
-          alert("Lokasi kamu belum terdeteksi. Pastikan izin lokasi (GPS) sudah diaktifkan.");
-        },
-        { enableHighAccuracy: true }
-      );
     } else {
-      alert("Lokasi kamu belum terdeteksi. Pastikan izin lokasi (GPS) sudah diaktifkan.");
+      setShowLocationPrompt(true);
     }
   };
 
@@ -1029,6 +1037,26 @@ export default function RouteMap() {
           moduleName="route-map"
           customSteps={ROUTE_MAP_DESKTOP_STEPS}
         />
+
+        {/* Modal Izin Akses Lokasi (Testing & Session-Only) */}
+        <LocationPermissionPrompt
+          isOpen={showLocationPrompt}
+          onClose={() => setShowLocationPrompt(false)}
+          onAllow={(pos) => {
+            const coords = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+            };
+            setUserPos(coords);
+            if (map) {
+              map.panTo(coords);
+              map.setZoom(16);
+            }
+          }}
+          onDeny={() => {
+            setShowLocationPrompt(false);
+          }}
+        />
       </div>
     );
   }
@@ -1091,6 +1119,26 @@ export default function RouteMap() {
         moduleName="route-map"
         customSteps={ROUTE_MAP_MOBILE_STEPS}
         onStepChange={handleGuideStepChange}
+      />
+
+      {/* Modal Izin Akses Lokasi (Testing & Session-Only) */}
+      <LocationPermissionPrompt
+        isOpen={showLocationPrompt}
+        onClose={() => setShowLocationPrompt(false)}
+        onAllow={(pos) => {
+          const coords = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          };
+          setUserPos(coords);
+          if (map) {
+            map.panTo(coords);
+            map.setZoom(16);
+          }
+        }}
+        onDeny={() => {
+          setShowLocationPrompt(false);
+        }}
       />
     </div>
   );

@@ -125,6 +125,18 @@ export const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
         position: "bottom",
       },
       {
+        target: '[data-guide="btn-subscription"]',
+        title: "Layanan Langganan",
+        description: "Kelola layanan pemandu perjalanan dan cek masa aktif.",
+        position: "bottom",
+      },
+      {
+        target: '[data-guide="btn-install-app"]',
+        title: "Instal Aplikasi",
+        description: "Pasang ARAHIN ke perangkat Anda untuk akses lebih cepat dan praktis.",
+        position: "bottom",
+      },
+      {
         target: '[data-guide="btn-accessibility"]',
         title: "Pengaturan Tampilan",
         description: "Atur ukuran teks serta tema kontras tinggi atau gelap.",

@@ -138,6 +138,7 @@ function InstallAppButton() {
       <Button
         variant="ghost"
         size="icon"
+        data-guide="btn-install-app"
         className="h-10 w-10 high-contrast:border-2 high-contrast:border-primary"
         aria-label="Install App"
         title="Install App"
@@ -305,6 +306,7 @@ export function Navbar() {
             <Button
               variant="ghost"
               size="icon"
+              data-guide="btn-subscription"
               className="h-10 w-10 high-contrast:border-2 high-contrast:border-primary"
               aria-label="Subscription"
               onClick={handleSubscriptionClick}

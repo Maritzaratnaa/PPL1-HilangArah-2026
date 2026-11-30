@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StepGuide } from "@/components/StepGuide";
+import { LocationPermissionPrompt } from "@/components/LocationPermissionPrompt";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -118,6 +119,7 @@ export default function Reporting() {
   const [selectedSubsId, setSelectedSubsId] = useState("");
   const [loading, setLoading]         = useState(true);
   const [submitting, setSubmitting]   = useState(false);
+  const [showLocationPrompt, setShowLocationPrompt] = useState(false);
   const [errorMsg, setErrorMsg]       = useState("");
   const [isPremium, setIsPremium] = useState<boolean>(false);
   const [guideSubscriptions, setGuideSubscriptions] = useState<GuideSubscription[]>([]);
@@ -335,119 +337,139 @@ export default function Reporting() {
     }
   };
 
-  const handleUseCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      alert("Perangkat Anda tidak mendukung fitur lokasi (Geolocation).");
-      return;
-    }
-
+  const executeCurrentLocation = (directPosition?: GeolocationPosition) => {
     setIsLocating(true);
     setLocationNote("");
     setDetectedAddress("");
     setDetectedStopName("");
 
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const userLat = position.coords.latitude;
-        const userLng = position.coords.longitude;
+    const processCoords = async (userLat: number, userLng: number) => {
+      try {
+        const token = localStorage.getItem("token");
+        const res = await fetch(`${BASE_URL}/api/location/nearest-stop`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ lat: userLat, lng: userLng }),
+        });
 
-        try {
-          const token = localStorage.getItem("token");
-          const res = await fetch(`${BASE_URL}/api/location/nearest-stop`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ lat: userLat, lng: userLng }),
-          });
+        const json = await res.json();
 
-          const json = await res.json();
+        if (res.ok && json.success && json.nearest_stop) {
+          const { stop_id, name, distance_meters } = json.nearest_stop;
+          const roundedDist = Math.round(Number(distance_meters));
+          const distText =
+            roundedDist < 1000
+              ? `${roundedDist} meter`
+              : `${(roundedDist / 1000).toFixed(1)} km`;
 
-          if (res.ok && json.success && json.nearest_stop) {
-            const { stop_id, name, distance_meters } = json.nearest_stop;
-            const roundedDist = Math.round(Number(distance_meters));
-            const distText =
-              roundedDist < 1000
-                ? `${roundedDist} meter`
-                : `${(roundedDist / 1000).toFixed(1)} km`;
-
-            setLocationId(stop_id);
-            setDetectedStopName(name || "");
-            setLocationNote(`Terdeteksi ± ${distText} dari posisi GPS Anda`);
-            setDetectedAddress(
-              json.address && json.address !== "Alamat tidak terdeteksi"
-                ? json.address
-                : json.nearest_stop.address || ""
-            );
-            return;
-          } else {
-            alert(json.message || "Tidak ada halte aktif dengan koordinat yang tersedia.");
-          }
-        } catch (err) {
-          console.error("Gagal menghubungi API nearest-stop, menggunakan fallback lokal:", err);
-          // Fallback menggunakan perhitungan Haversine di sisi client jika request ke API gagal
-          const stopsWithCoords = locationOptions.filter(
-            (s) =>
-              s.type === "stop" &&
-              s.latitude != null &&
-              s.longitude != null &&
-              !isNaN(Number(s.latitude)) &&
-              !isNaN(Number(s.longitude))
+          setLocationId(stop_id);
+          setDetectedStopName(name || "");
+          setLocationNote(`Terdeteksi ± ${distText} dari posisi GPS Anda`);
+          setDetectedAddress(
+            json.address && json.address !== "Alamat tidak terdeteksi"
+              ? json.address
+              : json.nearest_stop.address || ""
           );
+          return;
+        } else {
+          alert(json.message || "Tidak ada halte aktif dengan koordinat yang tersedia.");
+        }
+      } catch (err) {
+        console.error("Gagal menghubungi API nearest-stop, menggunakan fallback lokal:", err);
+        // Fallback menggunakan perhitungan Haversine di sisi client jika request ke API gagal
+        const stopsWithCoords = locationOptions.filter(
+          (s) =>
+            s.type === "stop" &&
+            s.latitude != null &&
+            s.longitude != null &&
+            !isNaN(Number(s.latitude)) &&
+            !isNaN(Number(s.longitude))
+        );
 
-          if (stopsWithCoords.length === 0) {
-            alert("Gagal mendeteksi halte terdekat dari server. Silakan pilih rute atau lokasi secara manual.");
-            return;
-          }
+        if (stopsWithCoords.length === 0) {
+          alert("Gagal mendeteksi halte terdekat dari server. Silakan pilih rute atau lokasi secara manual.");
+          return;
+        }
 
-          let nearestStop = stopsWithCoords[0];
-          let shortestDist = calculateDistanceMeters(
+        let nearestStop = stopsWithCoords[0];
+        let shortestDist = calculateDistanceMeters(
+          userLat,
+          userLng,
+          Number(nearestStop.latitude),
+          Number(nearestStop.longitude)
+        );
+
+        for (let i = 1; i < stopsWithCoords.length; i++) {
+          const s = stopsWithCoords[i];
+          const dist = calculateDistanceMeters(
             userLat,
             userLng,
-            Number(nearestStop.latitude),
-            Number(nearestStop.longitude)
+            Number(s.latitude),
+            Number(s.longitude)
           );
-
-          for (let i = 1; i < stopsWithCoords.length; i++) {
-            const s = stopsWithCoords[i];
-            const dist = calculateDistanceMeters(
-              userLat,
-              userLng,
-              Number(s.latitude),
-              Number(s.longitude)
-            );
-            if (dist < shortestDist) {
-              shortestDist = dist;
-              nearestStop = s;
-            }
+          if (dist < shortestDist) {
+            shortestDist = dist;
+            nearestStop = s;
           }
+        }
 
-          setLocationId(nearestStop.id);
-          setDetectedStopName(nearestStop.name);
-          const distText =
-            shortestDist < 1000
-              ? `${shortestDist} meter`
-              : `${(shortestDist / 1000).toFixed(1)} km`;
-          setLocationNote(`Terdeteksi ± ${distText} dari posisi GPS Anda`);
-        } finally {
-          setIsLocating(false);
-        }
-      },
-      (error) => {
+        setLocationId(nearestStop.id);
+        setDetectedStopName(nearestStop.name);
+        const distText =
+          shortestDist < 1000
+            ? `${shortestDist} meter`
+            : `${(shortestDist / 1000).toFixed(1)} km`;
+        setLocationNote(`Terdeteksi ± ${distText} dari posisi GPS Anda`);
+      } finally {
         setIsLocating(false);
-        let errorMsg = "Gagal mendeteksi lokasi saat ini.";
-        if (error.code === error.PERMISSION_DENIED) {
-          errorMsg = "Izin akses lokasi ditolak oleh browser. Silakan aktifkan izin lokasi di browser atau pilih rute secara manual.";
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
-          errorMsg = "Informasi lokasi tidak tersedia pada perangkat Anda.";
-        } else if (error.code === error.TIMEOUT) {
-          errorMsg = "Waktu permintaan lokasi habis. Silakan coba lagi.";
-        }
-        alert(errorMsg);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
+      }
+    };
+
+    if (directPosition) {
+      processCoords(directPosition.coords.latitude, directPosition.coords.longitude);
+    } else {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          processCoords(position.coords.latitude, position.coords.longitude);
+        },
+        (error) => {
+          setIsLocating(false);
+          let errorMsg = "Gagal mendeteksi lokasi saat ini.";
+          if (error.code === error.PERMISSION_DENIED) {
+            errorMsg = "Izin akses lokasi ditolak oleh browser. Silakan aktifkan izin lokasi di browser atau pilih rute secara manual.";
+          } else if (error.code === error.POSITION_UNAVAILABLE) {
+            errorMsg = "Informasi lokasi tidak tersedia pada perangkat Anda.";
+          } else if (error.code === error.TIMEOUT) {
+            errorMsg = "Waktu permintaan lokasi habis. Silakan coba lagi.";
+          }
+          alert(errorMsg);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+  };
+
+  const handleUseCurrentLocation = (directPosition?: GeolocationPosition | React.MouseEvent) => {
+    const validPosition =
+      directPosition && "coords" in directPosition
+        ? (directPosition as GeolocationPosition)
+        : undefined;
+
+    if (!navigator.geolocation) {
+      alert("Perangkat Anda tidak mendukung fitur lokasi (Geolocation).");
+      return;
+    }
+
+    const permissionGranted = sessionStorage.getItem("arahin_location_permission") === "granted";
+    if (!permissionGranted && !validPosition) {
+      setShowLocationPrompt(true);
+      return;
+    }
+
+    executeCurrentLocation(validPosition);
   };
 
   const handleRouteChange = (routeId: string) => {
@@ -1207,6 +1229,15 @@ export default function Reporting() {
       <StepGuide
         moduleName="reporting"
         onStepChange={handleGuideStepChange}
+      />
+
+      {/* Permission Prompt Akses Lokasi (Testing & Session-Only) */}
+      <LocationPermissionPrompt
+        isOpen={showLocationPrompt}
+        onClose={() => setShowLocationPrompt(false)}
+        onAllow={(pos) => {
+          executeCurrentLocation(pos);
+        }}
       />
     </div>
   );
