@@ -89,14 +89,47 @@ function markAndSortRoutes(results) {
   }));
 }
 
+const ROUTE_NOT_FOUND_MESSAGE = "Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar";
+
 const searchRoutes = async (req, res) => {
+  const isStream = req.query?.stream === 'true' || req.query?.stream === '1';
+
+  const sendProgress = (step, message) => {
+    if (isStream) {
+      res.write(JSON.stringify({ type: 'progress', step, message }) + '\n');
+    }
+  };
+
+  const sendResult = (status, payload) => {
+    if (isStream) {
+      if (status >= 400) {
+        res.write(JSON.stringify({ type: 'error', status, message: payload.message }) + '\n');
+      } else {
+        res.write(JSON.stringify({ type: 'result', status, ...payload }) + '\n');
+      }
+      return res.end();
+    }
+    return res.status(status).json(payload);
+  };
+
+  if (isStream) {
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    if (typeof res.flushHeaders === 'function') {
+      res.flushHeaders();
+    }
+  }
+
   try {
     const userId = req.user.user_id;
     const { origin, destination } = req.query;
 
     if (!origin || !destination) {
-      return res.status(400).json({ message: "Asal dan tujuan wajib diisi!" });
+      return sendResult(400, { message: "Asal dan tujuan wajib diisi!" });
     }
+
+    sendProgress('validate', 'Memeriksa halte asal dan tujuan...');
 
     const [profiles] = await pool.query('SELECT category_status FROM profiles WHERE user_id = ?', [userId]);
     const userCategory = profiles.length > 0 ? profiles[0].category_status : 'Umum';
@@ -108,10 +141,11 @@ const searchRoutes = async (req, res) => {
     const [destCheck] = await pool.query('SELECT stop_id FROM stops WHERE name LIKE ? LIMIT 1', [searchDest]);
 
     if (originCheck.length === 0 || destCheck.length === 0) {
-      return res.status(404).json({ message: "Rute tidak ditemukan. Pastikan nama halte benar." });
+      return sendResult(404, { message: ROUTE_NOT_FOUND_MESSAGE });
     }
 
     console.log(`[DEBUG] MENCARI RUTE: "${origin}" ➔ "${destination}"`);
+    sendProgress('direct', 'Mencari rute langsung...');
 
     console.time("[WAKTU] Eksekusi Query Direct");
     const directQuery = `
@@ -166,10 +200,12 @@ const searchRoutes = async (req, res) => {
           }]
         });
       }
-      return res.status(200).json({ filter_applied: userCategory, data: markAndSortRoutes(results) });
+      return sendResult(200, { filter_applied: userCategory, data: markAndSortRoutes(results) });
     }
 
-    console.log(`Rute Langsung tidak ditemukan. Melanjutkan ke pencarian Transit 1x...`);
+    const transit1ProgressMsg = "Rute Langsung tidak ditemukan. Melanjutkan ke pencarian Transit 1x...";
+    console.log(transit1ProgressMsg);
+    sendProgress('transit-1', transit1ProgressMsg);
 
     console.time("[WAKTU] Eksekusi Query Transit 1x");
     const transitQuery = `
@@ -246,10 +282,12 @@ const searchRoutes = async (req, res) => {
           ]
         });
       }
-      return res.status(200).json({ filter_applied: userCategory, data: markAndSortRoutes(results) });
+      return sendResult(200, { filter_applied: userCategory, data: markAndSortRoutes(results) });
     }
 
-    console.log(`Rute Transit 1x tidak ditemukan. Mencoba rute Transit 2x...`);
+    const transit2ProgressMsg = "Rute Transit 1x tidak ditemukan. Mencoba rute Transit 2x...";
+    console.log(transit2ProgressMsg);
+    sendProgress('transit-2', transit2ProgressMsg);
 
     console.time("[WAKTU] Eksekusi Query Transit 2x");
     const transit2xQuery = `
@@ -351,14 +389,14 @@ const searchRoutes = async (req, res) => {
           ]
         });
       }
-      return res.status(200).json({ filter_applied: userCategory, data: markAndSortRoutes(results) });
+      return sendResult(200, { filter_applied: userCategory, data: markAndSortRoutes(results) });
     }
 
-    return res.status(404).json({ message: "Rute tidak ditemukan. Pastikan nama halte benar." });
+    return sendResult(404, { message: ROUTE_NOT_FOUND_MESSAGE });
 
   } catch (error) {
     console.error("ERROR SAAT PENCARIAN:", error);
-    res.status(500).json({ message: "Terjadi kesalahan pada server saat mencari rute." });
+    return sendResult(500, { message: "Terjadi kesalahan pada server saat mencari rute." });
   }
 };
 

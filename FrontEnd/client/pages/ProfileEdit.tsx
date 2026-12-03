@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Link, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ArrowLeft, CheckCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import { toast } from 'sonner';
 
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
@@ -24,7 +25,7 @@ export default function ProfileEdit() {
   const [email, setEmail] = useState('');
   const [category, setCategory] = useState('');
   const [phone, setPhone] = useState('');
-  
+
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -35,13 +36,12 @@ export default function ProfileEdit() {
 
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [savedSuccess, setSavedSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [isSavingPassword, setIsSavingPassword] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [passwordErrorMsg, setPasswordErrorMsg] = useState<string | null>(null);
-  
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function ProfileEdit() {
           headers: { 'Authorization': `Bearer ${token}` },
         });
         const json = await res.json();
-        
+
         if (res.ok) {
           setFullName(json.data.full_name);
           setEmail(json.data.email);
@@ -105,8 +105,8 @@ export default function ProfileEdit() {
         localStorage.setItem('userName', fullName);
         localStorage.setItem('userCategory', category);
 
-        setSavedSuccess(true);
-        setTimeout(() => setSavedSuccess(false), 3000);
+        toast.success('Profil berhasil diperbarui!');
+        navigate('/profile', { replace: true });
       } else {
         setErrorMsg(json.message || 'Gagal menyimpan profil.');
       }
@@ -138,7 +138,7 @@ export default function ProfileEdit() {
     const token = localStorage.getItem('token');
 
     try {
-      const res = await fetch(`${BASE_URL}/api/profile/password`, { 
+      const res = await fetch(`${BASE_URL}/api/profile/password`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -185,7 +185,7 @@ export default function ProfileEdit() {
 
       <main className="flex-grow px-4 py-12">
         <div className="mx-auto max-w-2xl">
-          
+
           <div className="flex items-center gap-4 mb-8">
             <Link to="/profile">
               <Button variant="ghost" size="icon" className="h-11 w-11">
@@ -195,15 +195,6 @@ export default function ProfileEdit() {
             <h1 className="text-2xl font-bold">Edit Profil</h1>
           </div>
 
-          {savedSuccess && (
-            <div className="mb-6 p-4 rounded-lg bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-800 flex items-center gap-3">
-              <CheckCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-              <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                Profil berhasil diperbarui!
-              </span>
-            </div>
-          )}
-
           {errorMsg && (
             <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 flex items-center gap-3">
               <span className="text-sm font-medium text-red-700">
@@ -212,7 +203,7 @@ export default function ProfileEdit() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-border bg-card p-8 high-contrast:border-2 high-contrast:border-primary mb-8">
+          <div className="rounded-2xl border border-border bg-card p-5 sm:p-8 high-contrast:border-2 high-contrast:border-primary mb-8">
             <h2 className="text-xl font-bold mb-6">Informasi Dasar</h2>
             <div className="space-y-6">
 
@@ -263,7 +254,7 @@ export default function ProfileEdit() {
                   Kategori Pengguna
                 </Label>
                 <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger 
+                  <SelectTrigger
                     id="category"
                     className="h-12 text-base high-contrast:border-2 high-contrast:border-primary"
                   >
@@ -283,7 +274,7 @@ export default function ProfileEdit() {
               </div>
 
               <div className="flex gap-4 pt-4 border-t border-border">
-                <Button 
+                <Button
                   onClick={handleSaveProfile}
                   className="w-full h-12"
                   disabled={isSaving}
@@ -312,7 +303,7 @@ export default function ProfileEdit() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-border bg-card p-8 high-contrast:border-2 high-contrast:border-primary mb-8">
+          <div className="rounded-2xl border border-border bg-card p-5 sm:p-8 high-contrast:border-2 high-contrast:border-primary mb-8">
             <h2 className="text-xl font-bold mb-6">Ubah Password</h2>
             <div className="space-y-6">
               <div>
@@ -385,7 +376,7 @@ export default function ProfileEdit() {
               </div>
 
               <div className="flex gap-4 pt-4 border-t border-border">
-                <Button 
+                <Button
                   onClick={handleSavePassword}
                   className="w-full h-12 "
                   disabled={isSavingPassword}

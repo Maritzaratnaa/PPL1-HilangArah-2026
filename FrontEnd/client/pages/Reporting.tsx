@@ -1023,7 +1023,7 @@ export default function Reporting() {
               <h2 className="text-[20px] font-bold text-foreground flex items-center gap-2">
                 <MessageSquare size={20} className="text-primary" /> Riwayat Laporan
               </h2>
-              <div className="flex bg-muted/50 p-1.5 rounded-2xl border border-border">
+              <div className="flex flex-wrap bg-muted/50 p-1.5 rounded-2xl border border-border w-full md:w-auto">
                 {[
                   { key: "all",       label: "Semua"    },
                   { key: "pending",   label: "Menunggu" },
@@ -1033,7 +1033,7 @@ export default function Reporting() {
                   <button
                     key={st.key}
                     onClick={() => setFilterStatus(st.key)}
-                    className={`px-4 py-1.5 rounded-xl text-[13px] font-bold transition-all ${
+                    className={`flex-1 md:flex-initial px-3 sm:px-4 py-1.5 rounded-xl text-[13px] font-bold transition-all whitespace-nowrap ${
                       filterStatus === st.key
                         ? "bg-card text-primary shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
@@ -1117,7 +1117,7 @@ export default function Reporting() {
       </main>
 
       <Dialog open={!!selectedReport} onOpenChange={(open) => !open && setSelectedReport(null)}>
-        <DialogContent className="max-w-2xl rounded-[32px] p-8 lg:p-10 border-border bg-card font-['Atkinson_Hyperlegible'] [&>button:last-child]:hidden">
+        <DialogContent className="!flex !flex-col gap-0 w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] max-w-[min(42rem,calc(100vw-1.5rem))] max-h-[90dvh] overflow-hidden rounded-2xl sm:rounded-[32px] p-0 border-border bg-card font-['Atkinson_Hyperlegible'] [&>button:last-child]:hidden">
           {selectedReport && (() => {
             const cat    = reportCategories.find((c) => c.value === selectedReport.category);
             const status = statusConfig[selectedReport.status] || statusConfig["Pending"];
@@ -1126,80 +1126,81 @@ export default function Reporting() {
 
             return (
               <>
-                <DialogHeader className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="text-[14px] font-bold text-muted-foreground tracking-widest uppercase">
+                <DialogHeader className="space-y-3 px-5 pt-5 pb-3.5 sm:px-7 sm:pt-6 sm:pb-4 border-b border-border shrink-0 text-left">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+                      <span className="text-xs sm:text-[14px] font-bold text-muted-foreground tracking-widest uppercase">
                         #{selectedReport.report_id.slice(0, 8).toUpperCase()}
                       </span>
-                      <Badge className={`${status.color} border-none font-bold text-[12px] px-3 py-1 rounded-lg`}>
+                      <Badge className={`${status.color} border-none font-bold text-[11px] sm:text-[12px] px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-lg`}>
                         {status.label}
                       </Badge>
                     </div>
                     <button
                       onClick={() => setSelectedReport(null)}
-                      className="p-2 hover:bg-muted rounded-full transition-colors">
+                      aria-label="Tutup rincian laporan"
+                      className="p-2 hover:bg-muted rounded-full transition-colors shrink-0">
                       <X size={20} className="text-muted-foreground" />
                     </button>
                   </div>
-                  <DialogTitle className="text-[28px] font-bold text-foreground">
+                  <DialogTitle className="text-xl sm:text-2xl font-bold text-foreground leading-snug text-left break-words">
                     Detail Laporan {cat?.label || selectedReport.category}
                   </DialogTitle>
                 </DialogHeader>
 
-                <div className="space-y-6 py-6">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 bg-muted/30 rounded-2xl border border-border">
+                <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 py-4 sm:px-7 sm:py-5 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div className="p-3.5 sm:p-4 bg-muted/30 rounded-2xl border border-border min-w-0">
                       <p className="text-[11px] font-bold text-muted-foreground uppercase mb-1 flex items-center gap-2">
-                        <Calendar size={12} className="text-primary" /> Tanggal Laporan
+                        <Calendar size={12} className="text-primary shrink-0" /> Tanggal Laporan
                       </p>
-                      <p className="font-bold text-foreground text-[15px]">
+                      <p className="font-bold text-foreground text-sm sm:text-[15px] break-words">
                         {new Date(selectedReport.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                       </p>
                     </div>
-                    <div className="p-4 bg-muted/30 rounded-2xl border border-border">
+                    <div className="p-3.5 sm:p-4 bg-muted/30 rounded-2xl border border-border min-w-0">
                       <p className="text-[11px] font-bold text-muted-foreground uppercase mb-1 flex items-center gap-2">
-                        <ShieldAlert size={12} className="text-primary" /> Kategori
+                        <ShieldAlert size={12} className="text-primary shrink-0" /> Kategori
                       </p>
-                      <p className="font-bold text-foreground text-[15px]">{cat?.label || selectedReport.category}</p>
+                      <p className="font-bold text-foreground text-sm sm:text-[15px] break-words">{cat?.label || selectedReport.category}</p>
                     </div>
                   </div>
 
                   {locationDisplay !== "-" && (
-                    <div className="p-4 bg-primary/5 rounded-2xl border border-primary/15">
+                    <div className="p-3.5 sm:p-4 bg-primary/5 rounded-2xl border border-primary/15 min-w-0">
                       <p className="text-[11px] font-bold text-muted-foreground uppercase mb-1">Lokasi Kejadian</p>
-                      <p className="font-bold text-foreground text-[15px]">{locationDisplay}</p>
+                      <p className="font-bold text-foreground text-sm sm:text-[15px] break-words">{locationDisplay}</p>
                     </div>
                   )}
 
                   {selectedReport.category === "Pemandu" && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="p-4 bg-muted/30 rounded-2xl border border-border">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                      <div className="p-3.5 sm:p-4 bg-muted/30 rounded-2xl border border-border min-w-0">
                         <p className="text-[11px] font-bold text-muted-foreground uppercase mb-1">Pemandu</p>
-                        <p className="font-bold text-foreground text-[15px]">{selectedReport.guide_name || "Tidak tersedia"}</p>
-                        <p className="text-[13px] text-muted-foreground mt-1">{selectedReport.guide_phone || "Nomor tidak tersedia"}</p>
+                        <p className="font-bold text-foreground text-sm sm:text-[15px] break-words">{selectedReport.guide_name || "Tidak tersedia"}</p>
+                        <p className="text-xs sm:text-[13px] text-muted-foreground mt-1 break-words">{selectedReport.guide_phone || "Nomor tidak tersedia"}</p>
                       </div>
-                      <div className="p-4 bg-muted/30 rounded-2xl border border-border">
+                      <div className="p-3.5 sm:p-4 bg-muted/30 rounded-2xl border border-border min-w-0">
                         <p className="text-[11px] font-bold text-muted-foreground uppercase mb-1">Nomor Pengguna</p>
-                        <p className="font-bold text-foreground text-[15px]">{selectedReport.user_phone || "Tidak tersedia"}</p>
+                        <p className="font-bold text-foreground text-sm sm:text-[15px] break-words">{selectedReport.user_phone || "Tidak tersedia"}</p>
                       </div>
                     </div>
                   )}
 
-                  <div className="space-y-3">
-                    <h4 className="text-[14px] font-bold text-foreground uppercase tracking-widest flex items-center gap-2">
-                      <MessageSquare size={14} className="text-primary" /> Deskripsi Lengkap
+                  <div className="space-y-2.5">
+                    <h4 className="text-xs sm:text-[13px] font-bold text-foreground uppercase tracking-widest flex items-center gap-2">
+                      <MessageSquare size={14} className="text-primary shrink-0" /> Deskripsi Lengkap
                     </h4>
-                    <div className="p-6 bg-muted/20 border border-border rounded-2xl">
-                      <p className="text-[16px] font-medium text-foreground leading-relaxed whitespace-pre-wrap">{cleanDesc}</p>
+                    <div className="p-4 sm:p-5 bg-muted/20 border border-border rounded-2xl min-w-0">
+                      <p className="text-sm sm:text-[15px] font-medium text-foreground leading-relaxed whitespace-pre-wrap break-words">{cleanDesc}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-4 p-5 bg-primary/5 border border-primary/10 rounded-2xl">
-                    <div className="p-2 bg-primary/10 rounded-xl text-primary flex-shrink-0"><ShieldAlert size={20} /></div>
-                    <div>
-                      <p className="text-[15px] font-bold text-foreground">Informasi Penanganan</p>
-                      <p className="text-[14px] font-medium text-muted-foreground leading-relaxed mt-1">
+                  <div className="flex items-start gap-3 sm:gap-4 p-4 sm:p-5 bg-primary/5 border border-primary/10 rounded-2xl">
+                    <div className="p-2 bg-primary/10 rounded-xl text-primary flex-shrink-0"><ShieldAlert size={18} /></div>
+                    <div className="min-w-0">
+                      <p className="text-sm sm:text-[15px] font-bold text-foreground">Informasi Penanganan</p>
+                      <p className="text-xs sm:text-[14px] font-medium text-muted-foreground leading-relaxed mt-1 break-words">
                         {selectedReport.status === "Pending"
                           ? "Laporan Anda telah kami terima dan sedang mengantre untuk diperiksa oleh tim Support ARAHIN. Kami akan memprosesnya dalam waktu maksimal 1x24 jam."
                           : selectedReport.status === "Processed"
@@ -1210,10 +1211,10 @@ export default function Reporting() {
                   </div>
                 </div>
 
-                <DialogFooter>
+                <DialogFooter className="px-5 py-4 sm:px-7 sm:py-5 border-t border-border shrink-0">
                   <Button
                     onClick={() => setSelectedReport(null)}
-                    className="w-full bg-primary text-primary-foreground h-14 rounded-2xl font-bold text-[17px]">
+                    className="w-full bg-primary text-primary-foreground h-11 sm:h-12 rounded-xl sm:rounded-2xl font-bold text-sm sm:text-base">
                     Tutup Rincian
                   </Button>
                 </DialogFooter>

@@ -133,6 +133,7 @@ export default function RouteResults() {
   const [destinationName, setDestinationName] = useState(destQuery);
   const [routes, setRoutes] = useState<RouteResult[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMessage, setLoadingMessage] = useState("Memeriksa halte asal dan tujuan...");
   const [errorMsg, setErrorMsg] = useState("");
   const [filterInfo, setFilterInfo] = useState("Memuat...");
   const [expandedCard, setExpandedCard] = useState<number | null>(null);
@@ -145,28 +146,92 @@ export default function RouteResults() {
       setLoading(false);
       return;
     }
+
+    const controller = new AbortController();
+
     const fetchRoutes = async () => {
       setLoading(true);
       setErrorMsg("");
+      setRoutes([]);
+      setLoadingMessage("Memeriksa halte asal dan tujuan...");
+
       try {
         const res = await fetch(
-          `${BASE_URL}/api/search-routes?origin=${encodeURIComponent(originQuery)}&destination=${encodeURIComponent(destQuery)}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          `${BASE_URL}/api/search-routes?origin=${encodeURIComponent(originQuery)}&destination=${encodeURIComponent(destQuery)}&stream=true`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: controller.signal,
+          }
         );
-        const json = await res.json();
-        if (res.ok) {
-          setRoutes(json.data);
-          setFilterInfo(json.filter_applied ? json.filter_applied : "Umum");
+
+        const contentType = res.headers.get("content-type") || "";
+
+        if (contentType.includes("application/x-ndjson") && res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          const handleStreamLine = (rawLine: string) => {
+            const trimmed = rawLine.trim();
+            if (!trimmed) return;
+            try {
+              const event = JSON.parse(trimmed);
+              if (event.type === "progress" && event.message) {
+                setLoadingMessage(event.message);
+              } else if (event.type === "result") {
+                setRoutes(event.data || []);
+                setFilterInfo(event.filter_applied ? event.filter_applied : "Umum");
+              } else if (event.type === "error") {
+                setErrorMsg(
+                  event.message ||
+                    "Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar"
+                );
+              }
+            } catch {
+              // Abaikan potongan JSON tidak valid
+            }
+          };
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const line of lines) {
+              handleStreamLine(line);
+            }
+          }
+
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            handleStreamLine(buffer);
+          }
         } else {
-          setErrorMsg(json.message);
+          const json = await res.json();
+          if (res.ok) {
+            setRoutes(json.data);
+            setFilterInfo(json.filter_applied ? json.filter_applied : "Umum");
+          } else {
+            setErrorMsg(
+              res.status === 404
+                ? "Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar"
+                : json.message
+            );
+          }
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         setErrorMsg("Gagal terhubung ke server. Pastikan backend menyala.");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
+
     fetchRoutes();
+    return () => controller.abort();
   }, [originQuery, destQuery, navigate]);
 
   const handleSearchAgain = () => {
@@ -216,14 +281,39 @@ export default function RouteResults() {
       <main className="flex-grow px-4 py-8">
         <div className="mx-auto max-w-4xl">
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <div className="py-12 sm:py-16 px-4 flex justify-center">
+              <div
+                role="status"
+                aria-live="polite"
+                className={`w-full max-w-md rounded-2xl border p-6 sm:p-8 text-center shadow-sm ${
+                  isHC
+                    ? "bg-black border-2 border-[#ffff00] text-white"
+                    : "bg-card border-border"
+                }`}
+              >
+                <Loader2
+                  className={`h-9 w-9 animate-spin mx-auto mb-4 ${
+                    isHC ? "text-[#ffff00]" : "text-primary"
+                  }`}
+                />
+                <p className="text-base sm:text-lg font-bold text-foreground mb-1">
+                  Sedang Mencari Rute Terbaik
+                </p>
+                <p
+                  className={`text-sm font-medium ${
+                    isHC ? "text-[#ffff00]" : "text-primary"
+                  }`}
+                >
+                  {loadingMessage}
+                </p>
+              </div>
             </div>
           ) : errorMsg ? (
-            <div className="text-center py-16">
+            <div className="text-center py-16 px-4">
               <div className="text-4xl mb-4">🔍</div>
-              <div className="font-bold text-lg mb-2 text-rose-500">{errorMsg}</div>
-              <div className="text-sm text-muted-foreground mb-6">Silakan periksa kembali nama halte.</div>
+              <div className="font-bold text-lg mb-6 text-rose-500 max-w-md mx-auto">
+                {errorMsg}
+              </div>
               <Link to="/home"><Button variant="outline">Kembali ke Beranda</Button></Link>
             </div>
           ) : (

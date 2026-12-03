@@ -273,7 +273,10 @@ export function Navbar() {
             onClick={handleLogoClick}
             className="flex items-center gap-2 font-bold text-xl text-primary hover:opacity-80 transition-opacity flex-shrink-0 high-contrast:border high-contrast:border-primary high-contrast:px-2 high-contrast:py-1"
           >
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-primary-foreground font-bold">
+            <div
+              data-guide="btn-home"
+              className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-primary-foreground font-bold"
+            >
               A
             </div>
             <span className="hidden sm:inline">ARAHIN</span>

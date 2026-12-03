@@ -113,6 +113,12 @@ export const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     moduleTitle: "Panduan Beranda",
     steps: [
       {
+        target: '[data-guide="btn-home"]',
+        title: "Halaman Beranda",
+        description: "Kembali ke halaman utama beranda kapan saja dari menu mana pun.",
+        position: "bottom",
+      },
+      {
         target: '[data-guide="btn-profile"]',
         title: "Profil Pengguna",
         description: "Lihat dan perbarui data akun serta preferensi aksesibilitas.",

@@ -158,21 +158,21 @@ function DetailModal({ report, onClose, onStatusChange }: {
 }) {
   const statusInfo = getStatusInfo(report.status);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative bg-card rounded-2xl border border-border w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto flex flex-col">
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 sticky top-0 bg-card z-10 border-b border-border rounded-t-2xl">
-          <h3 className="text-lg font-bold">Detail Laporan</h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+      <div className="relative bg-card rounded-2xl border border-border w-full max-w-[min(28rem,calc(100vw-1.5rem))] shadow-xl max-h-[90dvh] overflow-y-auto overflow-x-hidden flex flex-col">
+        <div className="flex items-center justify-between px-4 sm:px-6 pt-5 pb-3.5 sm:pt-6 sm:pb-4 sticky top-0 bg-card z-10 border-b border-border rounded-t-2xl">
+          <h3 className="text-base sm:text-lg font-bold">Detail Laporan</h3>
+          <button onClick={onClose} aria-label="Tutup detail laporan" className="text-muted-foreground hover:text-foreground">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="px-6 pb-6">
+        <div className="px-4 sm:px-6 pb-5 sm:pb-6">
           <div className="flex flex-wrap items-center gap-2 mt-4 mb-4">
             <span className={`text-[10px] sm:text-xs px-2.5 py-1 rounded-full font-semibold ${statusInfo.color}`}>{statusInfo.label}</span>
             <span className={`text-[10px] sm:text-xs px-2.5 py-1 rounded-full font-semibold ${getCategoryColor(report.category)}`}>{report.category || 'Lainnya'}</span>
           </div>
-          <div className="rounded-xl border border-border p-4 space-y-3 mb-4">
+          <div className="rounded-xl border border-border p-3.5 sm:p-4 space-y-3 mb-4">
             <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Informasi Laporan</div>
             {[
               { label: 'ID Laporan', value: report.report_id },
@@ -187,15 +187,15 @@ function DetailModal({ report, onClose, onStatusChange }: {
               { label: 'Tanggal', value: report.created_at || '-' },
               { label: 'Diselesaikan oleh', value: report.resolved_by || '-' },
             ].map((item) => (
-              <div key={item.label} className="flex flex-wrap justify-between gap-2 text-sm border-b border-border/50 pb-2 last:border-0 last:pb-0">
-                <span className="text-muted-foreground">{item.label}</span>
-                <span className="font-semibold text-right break-all">{item.value}</span>
+              <div key={item.label} className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-2 text-sm border-b border-border/50 pb-2 last:border-0 last:pb-0">
+                <span className="text-muted-foreground shrink-0">{item.label}</span>
+                <span className="font-semibold text-left sm:text-right break-words min-w-0">{item.value}</span>
               </div>
             ))}
           </div>
-          <div className="rounded-xl border border-border p-4 mb-4">
+          <div className="rounded-xl border border-border p-3.5 sm:p-4 mb-4">
             <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Deskripsi Laporan</div>
-            <p className="text-sm leading-relaxed whitespace-pre-wrap">{extractLocationFromDesc(report.description).cleanDesc}</p>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{extractLocationFromDesc(report.description).cleanDesc}</p>
           </div>
           <Button variant="outline" className="w-full" onClick={onClose}>Tutup</Button>
         </div>

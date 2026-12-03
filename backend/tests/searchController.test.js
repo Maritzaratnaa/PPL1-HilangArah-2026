@@ -46,7 +46,7 @@ describe('searchController', () => {
 
             expect(res.status).toHaveBeenCalledWith(404);
             expect(res.json).toHaveBeenCalledWith({
-                message: "Rute tidak ditemukan. Pastikan nama halte benar."
+                message: "Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar"
             });
         });
 
@@ -63,7 +63,7 @@ describe('searchController', () => {
 
             expect(res.status).toHaveBeenCalledWith(404);
             expect(res.json).toHaveBeenCalledWith({
-                message: "Rute tidak ditemukan. Pastikan nama halte benar."
+                message: "Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar"
             });
         });
 
@@ -482,7 +482,7 @@ describe('searchController', () => {
 
             expect(res.status).toHaveBeenCalledWith(404);
             expect(res.json).toHaveBeenCalledWith({
-                message: "Rute tidak ditemukan. Pastikan nama halte benar."
+                message: "Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar"
             });
         });
 
@@ -498,6 +498,85 @@ describe('searchController', () => {
             expect(res.json).toHaveBeenCalledWith({
                 message: "Terjadi kesalahan pada server saat mencari rute."
             });
+        });
+
+        it('streams real-time search progress and 404 error when stream=true and no route exists', async () => {
+            req.user.user_id = 'u1';
+            req.query = { origin: 'Halte A', destination: 'Halte D', stream: 'true' };
+            res.setHeader = jest.fn();
+            res.flushHeaders = jest.fn();
+            res.write = jest.fn();
+            res.end = jest.fn();
+
+            pool.query
+                .mockResolvedValueOnce([[]])
+                .mockResolvedValueOnce([[{ stop_id: 's1' }]])
+                .mockResolvedValueOnce([[{ stop_id: 's4' }]])
+                .mockResolvedValueOnce([[]]) // direct empty
+                .mockResolvedValueOnce([[]]) // transit 1x empty
+                .mockResolvedValueOnce([[]]); // transit 2x empty
+
+            await searchRoutes(req, res);
+
+            expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'application/x-ndjson; charset=utf-8');
+            const events = res.write.mock.calls.map(([chunk]) => JSON.parse(chunk.trim()));
+            expect(events.map(e => e.message)).toEqual([
+                'Memeriksa halte asal dan tujuan...',
+                'Mencari rute langsung...',
+                'Rute Langsung tidak ditemukan. Melanjutkan ke pencarian Transit 1x...',
+                'Rute Transit 1x tidak ditemukan. Mencoba rute Transit 2x...',
+                'Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar'
+            ]);
+            expect(events[events.length - 1]).toEqual({
+                type: 'error',
+                status: 404,
+                message: 'Rute belum tersedia. Coba rute lain atau pastikan nama rute sudah benar'
+            });
+            expect(res.end).toHaveBeenCalled();
+        });
+
+        it('streams progress and 200 result when stream=true and direct route found', async () => {
+            req.user.user_id = 'u1';
+            req.query = { origin: 'Halte A', destination: 'Halte B', stream: 'true' };
+            res.setHeader = jest.fn();
+            res.write = jest.fn();
+            res.end = jest.fn();
+
+            const mockDirectRoute = [{
+                r_id: 'RT-001',
+                route_name: 'Route Direct',
+                origin_stop_name: 'Halte A',
+                destination_stop_name: 'Halte B',
+                total_stops: 3,
+                total_time: 10,
+                trans_name: 'Bus 1',
+                trans_type: 'Bus',
+                trans_fare_type: 'flat',
+                trans_base_fare: 3500,
+                trans_low: 1,
+                trans_wheel: 1,
+                trans_prio: 1,
+                trans_women: 0,
+                r_start: 1,
+                r_end: 3
+            }];
+
+            pool.query
+                .mockResolvedValueOnce([[{ category_status: 'Umum' }]])
+                .mockResolvedValueOnce([[{ stop_id: 's1' }]])
+                .mockResolvedValueOnce([[{ stop_id: 's2' }]])
+                .mockResolvedValueOnce([mockDirectRoute])
+                .mockResolvedValueOnce([[]]);
+
+            await searchRoutes(req, res);
+
+            const events = res.write.mock.calls.map(([chunk]) => JSON.parse(chunk.trim()));
+            expect(events[events.length - 1]).toEqual(expect.objectContaining({
+                type: 'result',
+                status: 200,
+                filter_applied: 'Umum'
+            }));
+            expect(res.end).toHaveBeenCalled();
         });
     });
 
