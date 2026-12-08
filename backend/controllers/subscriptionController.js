@@ -132,18 +132,18 @@ const cancelSubscription = async (req, res) => {
             UPDATE guides g
             JOIN subs s ON TRIM(g.employee_id) = TRIM(s.employee_id)
             SET g.is_available = 1
-            WHERE s.user_id = ?
+            WHERE s.user_id = ? AND s.status IN ('Active', 'Pending')
         `, [userId]);
 
         await connection.query(`
             UPDATE reports r
             JOIN subs s ON r.subs_id = s.subs_id
             SET r.subs_id = NULL
-            WHERE s.user_id = ?
+            WHERE s.user_id = ? AND s.status IN ('Active', 'Pending')
         `, [userId]);
 
         const [result] = await connection.query(
-            `DELETE FROM subs WHERE user_id = ?`,
+            `DELETE FROM subs WHERE user_id = ? AND status IN ('Active', 'Pending')`,
             [userId]
         );
 

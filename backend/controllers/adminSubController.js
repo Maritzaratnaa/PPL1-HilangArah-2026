@@ -163,6 +163,30 @@ const deleteSubscription = async (req, res) => {
     try {
         const { subs_id } = req.params;
 
+        const [currentSub] = await pool.query(
+            `SELECT employee_id FROM subs WHERE subs_id = ?`,
+            [subs_id]
+        );
+
+        if (currentSub.length === 0) {
+            return res.status(404).json({ message: "Data langganan tidak ditemukan." });
+        }
+
+        const employee_id = currentSub[0].employee_id;
+
+        if (employee_id) {
+            await pool.query(
+                `UPDATE guides SET is_available = 1 WHERE TRIM(employee_id) = TRIM(?)`,
+                [employee_id]
+            );
+        }
+
+        // Lepaskan relasi subs_id pada laporan agar riwayat laporan pengguna tidak ikut terhapus
+        await pool.query(
+            `UPDATE reports SET subs_id = NULL WHERE subs_id = ?`,
+            [subs_id]
+        );
+
         const [result] = await pool.query(`DELETE FROM subs WHERE subs_id = ?`, [subs_id]);
 
         if (result.affectedRows === 0) {
