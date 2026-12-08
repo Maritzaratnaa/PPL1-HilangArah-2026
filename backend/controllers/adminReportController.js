@@ -7,7 +7,7 @@ const getAllReports = async (req, res) => {
             `SELECT 
                 r.report_id, 
                 p.full_name AS reporter_name, 
-                sub.phone_number AS user_phone,
+                COALESCE(sub.phone_number, r.phone_number, p.phone_number) AS user_phone,
                 r.category, 
                 g.full_name AS guide_name,
                 g.phone_number AS guide_phone,

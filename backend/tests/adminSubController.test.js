@@ -233,13 +233,24 @@ describe('adminSubController', () => {
     });
 
     describe('deleteSubscription', () => {
-        it('menghapus data subscription', async () => {
+        it('menghapus data subscription, membebaskan pemandu, dan menjaga laporan pengguna tidak ikut terhapus', async () => {
             req.params.subs_id = 's1';
-            pool.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+            pool.query.mockResolvedValueOnce([[{ employee_id: 'g1' }]]);
+            pool.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // update guides
+            pool.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // update reports
+            pool.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // delete subs
 
             await deleteSubscription(req, res);
 
-            expect(pool.query).toHaveBeenCalledWith(
+            expect(pool.query).toHaveBeenNthCalledWith(2,
+                expect.stringContaining('UPDATE guides SET is_available = 1 WHERE TRIM(employee_id) = TRIM(?)'),
+                ['g1']
+            );
+            expect(pool.query).toHaveBeenNthCalledWith(3,
+                expect.stringContaining('UPDATE reports SET subs_id = NULL WHERE subs_id = ?'),
+                ['s1']
+            );
+            expect(pool.query).toHaveBeenNthCalledWith(4,
                 expect.stringContaining('DELETE FROM subs WHERE subs_id = ?'),
                 ['s1']
             );
@@ -249,9 +260,28 @@ describe('adminSubController', () => {
             });
         });
 
+        it('menghapus data subscription tanpa pemandu dan tetap melepaskan relasi laporan', async () => {
+            req.params.subs_id = 's2';
+            pool.query.mockResolvedValueOnce([[{ employee_id: null }]]);
+            pool.query.mockResolvedValueOnce([{ affectedRows: 0 }]); // update reports
+            pool.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // delete subs
+
+            await deleteSubscription(req, res);
+
+            expect(pool.query).toHaveBeenNthCalledWith(2,
+                expect.stringContaining('UPDATE reports SET subs_id = NULL WHERE subs_id = ?'),
+                ['s2']
+            );
+            expect(pool.query).toHaveBeenNthCalledWith(3,
+                expect.stringContaining('DELETE FROM subs WHERE subs_id = ?'),
+                ['s2']
+            );
+            expect(res.status).toHaveBeenCalledWith(200);
+        });
+
         it('mengembalikan statu 404 jika data subscription yang ingin dihapus tidak ditemukan', async () => {
             req.params.subs_id = 's99';
-            pool.query.mockResolvedValueOnce([{ affectedRows: 0 }]);
+            pool.query.mockResolvedValueOnce([[]]);
 
             await deleteSubscription(req, res);
 

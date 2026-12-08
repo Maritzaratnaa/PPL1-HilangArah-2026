@@ -130,7 +130,7 @@ const getMyReports = async (req, res) => {
                 r.subs_id,
                 g.full_name AS guide_name,
                 g.phone_number AS guide_phone,
-                sub.phone_number AS user_phone,
+                COALESCE(sub.phone_number, r.phone_number) AS user_phone,
                 r.description,
                 r.status,
                 r.resolved_by,
