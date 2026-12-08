@@ -123,21 +123,44 @@ const getMySubscription = async (req, res) => {
 
 // Fungsi Delete (Batalkan/Hapus Langganan)
 const cancelSubscription = async (req, res) => {
+    const connection = await pool.getConnection();
     try {
         const userId = req.user.user_id;
+        await connection.beginTransaction();
 
-        const deleteQuery = `DELETE FROM subs WHERE user_id = ?`;
-        const [result] = await pool.query(deleteQuery, [userId]);
+        await connection.query(`
+            UPDATE guides g
+            JOIN subs s ON TRIM(g.employee_id) = TRIM(s.employee_id)
+            SET g.is_available = 1
+            WHERE s.user_id = ?
+        `, [userId]);
+
+        await connection.query(`
+            UPDATE reports r
+            JOIN subs s ON r.subs_id = s.subs_id
+            SET r.subs_id = NULL
+            WHERE s.user_id = ?
+        `, [userId]);
+
+        const [result] = await connection.query(
+            `DELETE FROM subs WHERE user_id = ?`,
+            [userId]
+        );
 
         if (result.affectedRows === 0) {
+            await connection.rollback();
             return res.status(404).json({ message: "Tidak ada langganan yang ditemukan untuk dibatalkan." });
         }
 
+        await connection.commit();
         res.status(200).json({ message: "Langganan berhasil dibatalkan dan dihapus." });
 
     } catch (error) {
+        await connection.rollback();
         console.error("Error Cancel Subscription:", error);
         res.status(500).json({ message: "Terjadi kesalahan pada server saat membatalkan langganan." });
+    } finally {
+        connection.release();
     }
 };
 
