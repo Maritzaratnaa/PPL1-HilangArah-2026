@@ -124,6 +124,11 @@ export default function Reporting() {
   const [loadingGuideSubscriptions, setLoadingGuideSubscriptions] = useState(false);
   const [guideSubscriptionError, setGuideSubscriptionError] = useState("");
 
+  // PERUBAHAN -> nambah state
+  const [title, setTitle]             = useState(""); 
+  const [submitted, setSubmitted]     = useState(false); 
+  const [submitError, setSubmitError] = useState("");    
+
   const [locationOptions, setLocationOptions]   = useState<LocationOption[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [locationError, setLocationError]       = useState("");
@@ -189,17 +194,29 @@ export default function Reporting() {
     }
   };
 
+  // PERUBAHAN -> pesan error
+  const errTitle    = submitted && title.trim().length < 5 ? "Judul 5 karakter." : "";
+  const errCategory = submitted && !category ? "Silakan pilih kategori masalah." : "";
+  const errLocation = submitted && !locationId ? "Silakan pilih lokasi kejadian." : "";
+  const errPhone    = submitted && phoneOption === "new" && !customPhone.trim() ? "Nomor telepon kontak baru wajib diisi." : "";
+  const errDesc     = submitted && description.trim().length < 10 ? "Deskripsi masalah wajib diisi minimal 10 karakter." : "";
+
   const handleSubmit = async () => {
+    // PERUBAHAN
+    setSubmitted(true); 
+    setSubmitError("");
+    if (submitting) return; 
+
     let phoneToSend = phoneOption === "existing" ? existingPhone : "";
     if (phoneOption === "new") {
       if (!customPhone.trim()) {
-        alert("Silakan masukkan nomor telepon kontak baru.");
         return;
       }
       phoneToSend = `+62${customPhone.trim()}`;
     }
 
-    if (!category || !locationId || description.length < 10) return;
+    // PERUBAHAN
+    if (title.trim().length < 5 || !category || !locationId || description.trim().length < 10) return;
     const selectedGuideSubscription = guideSubscriptions.find((subscription) => subscription.subs_id === selectedSubsId);
     if (category === "Pemandu" && !isReportableGuideSubscription(selectedGuideSubscription)) return;
 
@@ -211,7 +228,7 @@ export default function Reporting() {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           category,
-          description,
+          description: `[${title.trim()}] ${description.trim()}`, 
           stop_id: locationId,
           ...(category === "Pemandu" ? { subs_id: selectedSubsId } : {}),
         }),
@@ -223,12 +240,12 @@ export default function Reporting() {
         setTimeout(() => setSuccessMessage(false), 4000);
         fetchReports();
       } else if (res.status === 403) {
-        alert(json.message || "Fitur ini hanya tersedia untuk pengguna premium.");
+        setSubmitError(json.message || "Fitur ini hanya tersedia untuk pengguna premium.");
       } else {
-        alert(json.message);
+        setSubmitError(json.message || "Gagal mengirim laporan.");
       }
     } catch {
-      alert("Gagal menghubungi server.");
+      setSubmitError("Gagal menghubungi server. Cek koneksi");
     } finally {
       setSubmitting(false);
     }
@@ -459,6 +476,11 @@ export default function Reporting() {
   };
 
   const resetForm = () => {
+    // PENAMBAHAN
+    setTitle("");
+    setSubmitted(false);
+    setSubmitError("");
+
     setShowForm(false);
     setCategory("");
     setSelectedSubsId("");
@@ -567,12 +589,33 @@ export default function Reporting() {
                 <h2 className="text-[22px] font-bold text-foreground">Form Laporan Kendala</h2>
               </div>
 
+              {submitError && (
+                <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-3 text-rose-700 text-sm font-medium">
+                  <AlertCircle size={18} className="shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
               <div className="space-y-6">
+                {/* PERUBAHAN */}
+                <div className="space-y-2">
+                  <Label className="text-[15px] font-bold text-foreground ml-1">Judul Singkat</Label>
+                  <Input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Contoh: Pengemudi Kabur"
+                    className={`h-14 rounded-2xl font-medium text-[16px] ${errTitle ? "border-rose-500" : "border-border"}`}
+                    maxLength={100}
+                    disabled={submitting}
+                  />
+                  {errTitle && <p className="text-xs font-medium text-rose-600 ml-1">{errTitle}</p>}
+                </div>
 
                 <div data-guide="reporting-form-category" className="space-y-3">
                   <Label className="text-[15px] font-bold text-foreground ml-1">Kategori Masalah</Label>
                   <Select value={category} onValueChange={setCategory} disabled={submitting}>
-                    <SelectTrigger className="h-14 border-border rounded-2xl font-medium text-[16px]">
+                    <SelectTrigger className={`h-14 rounded-2xl font-medium text-[16px] ${errCategory ? "border-rose-500" : "border-border"}`}>
                       <SelectValue placeholder="Pilih kategori kendala" />
                     </SelectTrigger>
                     <SelectContent className="rounded-2xl">
@@ -604,6 +647,7 @@ export default function Reporting() {
                       })}
                     </SelectContent>
                   </Select>
+                  {errCategory && <p className="text-xs font-medium text-rose-600 ml-1">{errCategory}</p>}
                   {category === "Pemandu" && (
                     <div className="rounded-2xl border border-border bg-muted/20 p-4 text-[14px]">
                       {loadingGuideSubscriptions ? (
@@ -798,7 +842,7 @@ export default function Reporting() {
                         <div className="space-y-3 p-4 rounded-2xl border border-border bg-card/60">
                           <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-muted-foreground">
-                              1. Pilih Rute Transportasi
+1. Pilih Rute Transportasi
                             </Label>
                             <SearchableDropdown
                               options={routes.map((r) => ({
@@ -818,7 +862,7 @@ export default function Reporting() {
 
                           <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-muted-foreground">
-                              2. Pilih Halte / Stasiun pada Rute
+2. Pilih Halte / Stasiun pada Rute
                             </Label>
                             <SearchableDropdown
                               options={
@@ -885,6 +929,7 @@ export default function Reporting() {
                       )}
                     </>
                   )}
+                  {errLocation && <p className="text-xs font-medium text-rose-600 ml-1">{errLocation}</p>}
                 </div>
 
                 <div className="space-y-3">
@@ -945,13 +990,14 @@ export default function Reporting() {
                           setCustomPhone(val);
                         }}
                         placeholder="812xxxxxxx"
-                        className="h-14 border-border rounded-2xl font-medium text-[16px] md:text-[16px] placeholder:text-[16px]"
+                        className={`h-14 rounded-2xl font-medium text-[16px] md:text-[16px] placeholder:text-[16px] ${errPhone ? "border-rose-500" : "border-border"}`}
                         style={{ fontSize: "16px", paddingLeft: "68px" }}
                         maxLength={13}
                         disabled={submitting}
                       />
                     </div>
                   )}
+                  {errPhone && <p className="text-xs font-medium text-rose-600 ml-1">{errPhone}</p>}
                 </div>
 
                 <div data-guide="reporting-form-desc" className="space-y-3">
@@ -960,13 +1006,21 @@ export default function Reporting() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Ceritakan kendala Anda secara detail..."
-                    className="min-h-[140px] border-border rounded-2xl p-5 font-medium text-[16px] leading-relaxed focus:ring-primary"
+                    className={`min-h-[140px] rounded-2xl p-5 font-medium text-[16px] leading-relaxed focus:ring-primary ${errDesc ? "border-rose-500" : "border-border"}`}
                     maxLength={500}
                     disabled={submitting}
                   />
-                  <p className="text-[13px] text-muted-foreground text-right">{description.length}/500 karakter</p>
+                  {/* PERUBAHAN */}
+                  <div className="flex items-center justify-between">
+                    {errDesc ? (
+                      <p className="text-xs font-medium text-rose-600 ml-1">{errDesc}</p>
+                    ) : (
+                      <span className="text-xs text-muted-foreground ml-1">Minimal 10 karakter</span>
+                    )}
+                    <p className="text-[13px] text-muted-foreground">{description.length}/500 karakter</p>
+                  </div>
                 </div>
-
+                
                 <div className="flex justify-end gap-3 pt-4 border-t border-border">
                   <Button
                     variant="ghost"
@@ -975,16 +1029,11 @@ export default function Reporting() {
                     disabled={submitting}>
                     Batal
                   </Button>
-                  <div data-guide="reporting-submit-btn">
+                   <div data-guide="reporting-submit-btn">
+                    {/* PERUBAHAN */}
                     <Button
                       onClick={handleSubmit}
-                      disabled={
-                        submitting ||
-                        !category ||
-                        !locationId ||
-                        description.length < 10 ||
-                        (category === "Pemandu" && (!isReportableGuideSubscription(selectedGuideSubscription) || loadingGuideSubscriptions))
-                      }
+                      disabled={submitting}
                       className="bg-primary text-primary-foreground h-12 px-10 rounded-xl font-bold">
                       {submitting
                         ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Mengirim...</>
