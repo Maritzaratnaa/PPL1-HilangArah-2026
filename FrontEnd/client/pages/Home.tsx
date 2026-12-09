@@ -1,8 +1,8 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-import { useState, useEffect, useRef } from "react"; 
+import { useState, useEffect, useRef, useMemo } from "react"; 
 import { Navbar } from "@/components/Navbar";
-import { AlertCircle, Star, MapPin } from "lucide-react";
+import { AlertCircle, Star, MapPin, Search, X, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIsHighContrast } from "@/hooks/useTheme";
 import { StepGuide } from "@/components/StepGuide";
@@ -37,6 +37,78 @@ export default function Home() {
   const [totalReports, setTotalReports] = useState(0);
   const [processedReports, setProcessedReports] = useState(0);
   const [showLocationPrompt, setShowLocationPrompt] = useState(false);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get("q") ?? "";
+  const typeFilter = searchParams.get("type") ?? "all";
+  const [stopQuery, setStopQuery] = useState(urlQuery);
+  const [stops, setStops] = useState<any[]>([]);
+  const [isStopsLoading, setIsStopsLoading] = useState(false);
+
+  const getStopType = (s: any): string =>
+    String(s.transport_type ?? s.type ?? s.mode ?? "").toLowerCase();
+  const typeLabel = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "Lainnya");
+
+  useEffect(() => {
+    setStopQuery((q) => (q.trim() === urlQuery ? q : urlQuery));
+  }, [urlQuery]);
+
+  useEffect(() => {
+    const value = stopQuery.trim();
+    if (value === urlQuery) return;
+    return () => clearTimeout(t);
+  }, [stopQuery, urlQuery]);
+
+  useEffect(() => {
+    if (urlQuery.length < 2) {
+      setStops([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setIsStopsLoading(true);
+      try {
+        const token = localStorage.getItem("token");
+        const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3000";
+        const res = await fetch(`${apiUrl}/api/search-routes/suggestions?keyword=${encodeURIComponent(urlQuery)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (!cancelled) setStops(res.ok && Array.isArray(data) ? data : []);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) setStops([]);
+      } finally {
+        if (!cancelled) setIsStopsLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [urlQuery]);
+
+  const typeOptions = useMemo(() => {
+    const set = new Set(stops.map(getStopType).filter(Boolean));
+    if(typeFilter !== "all") set.add(typeFilter);
+    return Array.from(set).sort();
+  }, [stops, typeFilter]);
+
+  const filteredStops = useMemo(
+    () => stops.filter((s) => typeFilter === "all" || getStopType(s) === typeFilter),
+    [stops, typeFilter],
+  );
+
+  const hasActiveFilters = urlQuery !== "" || typeFilter !== "all";
+  const resetStopFilters = () => {
+    setStopQuery("");
+    updateParams({ q: null, type: null });
+  };
+
+  const fillStop = (field: "origin" | "destination", name: string) => {
+    if (field === "origin") setOrigin(name);
+    else setDestination(name);
+    setShowOriginSuggestions(false);
+    setShowDestSuggestions(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   useEffect(() => {
     try {
@@ -391,7 +463,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Bagian kode langganan dll tetap sama ke bawah... */}
             <div className="rounded-xl p-5 mb-0 self-end" style={subCardStyle}>
               {hasPendingPayment ? (
                 <>
@@ -437,7 +508,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Sisa section bawah (Ringkasan & Akses Cepat) dipertahankan sesuai kode aslimu */}
       <section className="bg-muted/50 py-10 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
           <h2 className="text-lg font-bold mb-5">Ringkasan Saya</h2>
