@@ -4,10 +4,24 @@ const crypto = require('crypto');
 const createReport = async (req, res) => {
     try {
         const reporterId = req.user.user_id; 
-        const { category, stop_id, subs_id, description, phone_number } = req.body;
+        const { category, stop_id, subs_id, description, phone_number, notes } = req.body || {};
 
-        if (!category || !description) {
+        if (!category || typeof description !== 'string' || description.trim() === '') {
             return res.status(400).json({ message: "Kategori dan deskripsi laporan wajib diisi." });
+        }
+
+        const allowedCategories = ['Fasilitas', 'Pemandu'];
+        if (!allowedCategories.includes(category)) {
+            return res.status(400).json({ message: "Kategori laporan hanya boleh 'Fasilitas' atau 'Pemandu'." });
+        }
+
+        if (notes !== undefined && notes !== null) {
+            if (typeof notes !== 'string') {
+                return res.status(400).json({ message: "Field notes harus berupa teks (string)." });
+            }
+            if (notes.trim().length > 255) {
+                return res.status(400).json({ message: "Field notes maksimal 255 karakter." });
+            }
         }
 
         let reportSubscriptionId = null;
@@ -56,10 +70,11 @@ const createReport = async (req, res) => {
         }
 
         const reportId = crypto.randomUUID();
+        const cleanNotes = notes && notes.trim() !== '' ? notes.trim() : null;
 
-       const query = `
-            INSERT INTO reports (report_id, reporter_id, category, stop_id, subs_id, phone_number, description, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')
+        const query = `
+            INSERT INTO reports (report_id, reporter_id, category, stop_id, subs_id, phone_number, description, notes, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending')
         `;
         
         await pool.query(query, [
@@ -69,16 +84,101 @@ const createReport = async (req, res) => {
             stop_id || null, 
             reportSubscriptionId,
             phone_number || null,
-            description
+            description.trim(),
+            cleanNotes
         ]);
 
         res.status(201).json({
             message: "Laporan berhasil dikirim dan menunggu antrean.",
-            report_id: reportId
+            report_id: reportId,
+            data: {
+                report_id: reportId,
+                reporter_id: reporterId,
+                category,
+                stop_id: stop_id || null,
+                subs_id: reportSubscriptionId,
+                phone_number: phone_number || null,
+                description: description.trim(),
+                notes: cleanNotes,
+                status: 'Pending'
+            }
         });
     } catch (error) {
         console.error("Error Create Report:", error);
         res.status(500).json({ message: "Terjadi kesalahan pada server saat mengirim laporan." });
+    }
+};
+
+const updateReport = async (req, res) => {
+    try {
+        const { report_id } = req.params;
+        const { description, notes, ...otherFields } = req.body || {};
+
+        const forbiddenFields = Object.keys(otherFields);
+        if (forbiddenFields.length > 0) {
+            return res.status(400).json({
+                message: `Hanya field 'description' dan 'notes' yang boleh diubah. Field tidak diizinkan: ${forbiddenFields.join(', ')}.`
+            });
+        }
+
+        const [rows] = await pool.query(
+            'SELECT report_id, reporter_id FROM reports WHERE report_id = ?',
+            [report_id]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({ message: "Data laporan tidak ditemukan." });
+        }
+
+        if (String(rows[0].reporter_id || '').trim() !== String(req.user.user_id || '').trim() && req.user.role !== 'Admin') {
+            return res.status(403).json({ message: "Anda tidak memiliki izin untuk mengubah laporan ini." });
+        }
+
+        const fieldsToUpdate = [];
+        const values = [];
+
+        if (description !== undefined) {
+            if (typeof description !== 'string' || description.trim() === '') {
+                return res.status(400).json({ message: "Field description harus berupa teks dan tidak boleh kosong." });
+            }
+            fieldsToUpdate.push('description = ?');
+            values.push(description.trim());
+        }
+
+        if (notes !== undefined) {
+            if (notes !== null && typeof notes !== 'string') {
+                return res.status(400).json({ message: "Field notes harus berupa teks (string)." });
+            }
+            if (notes !== null && notes.trim().length > 255) {
+                return res.status(400).json({ message: "Field notes maksimal 255 karakter." });
+            }
+            fieldsToUpdate.push('notes = ?');
+            values.push(notes && notes.trim() !== '' ? notes.trim() : null);
+        }
+
+        if (fieldsToUpdate.length === 0) {
+            return res.status(400).json({ message: "Kirim minimal salah satu dari 'description' atau 'notes' untuk diperbarui." });
+        }
+
+        values.push(report_id);
+        await pool.query(
+            `UPDATE reports SET ${fieldsToUpdate.join(', ')} WHERE report_id = ?`,
+            values
+        );
+
+        const [updatedRows] = await pool.query(
+            `SELECT report_id, reporter_id, category, stop_id, subs_id, phone_number, description, notes, status, created_at
+             FROM reports WHERE report_id = ?`,
+            [report_id]
+        );
+
+        return res.status(200).json({
+            message: "Data laporan berhasil diperbarui.",
+            data: updatedRows[0]
+        });
+    } catch (error) {
+        console.error("Error Update Report:", error);
+        return res.status(500).json({ message: "Terjadi kesalahan pada server saat memperbarui laporan." });
     }
 };
 
@@ -132,6 +232,7 @@ const getMyReports = async (req, res) => {
                 g.phone_number AS guide_phone,
                 COALESCE(sub.phone_number, r.phone_number) AS user_phone,
                 r.description,
+                r.notes,
                 r.status,
                 r.resolved_by,
                 r.created_at
@@ -179,7 +280,7 @@ const getLocationOptions = async (req, res) => {
                 t.name AS trans_name,
                 t.type AS trans_type
              FROM routes r
-             LEFT JOIN trans t ON r.trans_id = t.trans_id
+             LEFT JOIN trans t ON TRIM(r.trans_id) = TRIM(t.trans_id)
              WHERE r.is_active = 1
              ORDER BY t.name ASC, r.route_name ASC`
         );
@@ -216,6 +317,7 @@ const getLocationOptions = async (req, res) => {
 
 module.exports = {
     createReport,
+    updateReport,
     getGuideOptions,
     getMyReports,
     getLocationOptions,

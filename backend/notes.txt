@@ -1,0 +1,76 @@
+Router admin report tersebut tidak perlu diubah karena fungsi `adminReportController.getAllReports` sudah terpasang di path `/all`.
+
+Cukup sesuaikan URL pengujian di **Thunder Client** dengan menambahkan `/all` di akhir path (sesuai prefix di `index.js`, umumnya `/api/admin/reports/all` atau `/api/reports/all`):
+
+1. **Gabung semua parameter (`q`, `urut`, `page`, `limit`):**
+`GET http://localhost:5000/api/admin/reports/all?q=halte&urut=nama&page=1&limit=5` $\rightarrow$ **`200 OK`**
+2. **Pindah halaman & urut terbaru:**
+`GET http://localhost:5000/api/admin/reports/all?urut=terbaru&page=2&limit=2` $\rightarrow$ **`200 OK`**
+3. **Tolak `limit` melebihi 50:**
+`GET http://localhost:5000/api/admin/reports/all?limit=100` $\rightarrow$ **`400 Bad Request`**
+4. **Tolak `urut` atau `page` tidak valid:**
+`GET http://localhost:5000/api/admin/reports/all?urut=asal` atau `?page=-1` $\rightarrow$ **`400 Bad Request`**
+
+Pastikan tetap menyertakan **Bearer Token** akun Admin di tab **Auth** sebelum menekan **Send**.
+
+
+Panduan skenario pengujian di **Thunder Client** untuk ketiga kartu tugas (**BE-1**, **BE-2**, dan **BE-3**), disusun berurutan per langkah agar bisa langsung dipraktikkan saat demo ke penguji.
+
+---
+
+### Persiapan Awal: Ambil Token Login (Wajib untuk Semua Soal)
+
+1. Buka tab **New Request** $\rightarrow$ pilih **`POST`** $\rightarrow$ URL: `http://localhost:5000/api/auth/login` *(sesuaikan port/prefix di `index.js` proyekmu)*.
+2. Tab **Body** $\rightarrow$ **JSON**, lalu login untuk mendapatkan token:
+```json
+{
+  "email": "userA@gmail.com",
+  "password": "password123"
+}
+
+```
+
+
+3. Salin token yang didapat. Ulangi langkah yang sama untuk akun **User B** (khusus BE-3) dan **Admin** (khusus BE-2 & BE-3).
+4. Untuk setiap request terproteksi di bawah, buka tab **Auth** $\rightarrow$ pilih **Bearer** $\rightarrow$ tempel token yang sesuai.
+
+---
+
+## 1. Skenario Tes BE-1 (Field Baru `notes` pada `reports`)
+
+*Gunakan **Bearer Token User A** pada semua request BE-1.*
+
+| No | Kriteria Selesai BE-1 | Method & URL | Body (JSON) | Hasil yang Diharapkan |
+| --- | --- | --- | --- | --- |
+| **1** | **Data lama tetap terbaca** | `GET` `http://localhost:5000/api/reports/my-reports` | *(Kosong)* | **`200 OK`**. Laporan lama sebelum migrasi tetap muncul dengan `"notes": null`. |
+| **2** | **Input tidak valid ditolak (`400`) — tipe `notes` salah** | `POST` `http://localhost:5000/api/reports` | `{"category": "Fasilitas", "description": "Ramp rusak", "notes": 12345}` | **`400 Bad Request`** dengan pesan `"Field notes harus berupa teks (string)."`. |
+| **3** | **Input tidak valid ditolak (`400`) — edit field terlarang** | `PUT` `http://localhost:5000/api/reports/<report_id>` | `{"description": "Tes", "status": "Resolved"}` | **`400 Bad Request`** dengan pesan bahwa hanya `description` dan `notes` yang boleh diubah. |
+| **4** | **Field baru tersimpan saat CREATE** | `POST` `http://localhost:5000/api/reports` | `{"category": "Fasilitas", "description": "Lift halte utara mati", "notes": "Mohon segera dicek teknisi"}` | **`201 Created`**. Objek `data` di respons memuat `"notes": "Mohon segera dicek teknisi"`. *(Salin `report_id`-nya untuk tes nomor 5).* |
+| **5** | **Field baru tersimpan saat UPDATE** | `PUT` `http://localhost:5000/api/reports/<report_id>` | `{"description": "Lift utara dan selatan mati", "notes": "Sudah lapor ke petugas"}` | **`200 OK`**. Objek `data` di respons menampilkan `description` dan `notes` terbaru. |
+
+---
+
+## 2. Skenario Tes BE-2 (Pencarian, Pengurutan & Pagination pada `adminReportController`)
+
+*Gunakan **Bearer Token Admin** pada semua request BE-2.*
+
+| No | Kriteria Selesai BE-2 | Method & URL | Hasil yang Diharapkan |
+| --- | --- | --- | --- |
+| **1** | **Gabung `q`, `urut`, `page`, `limit` dalam 1 request** | `GET` `http://localhost:5000/api/admin/reports/all?q=halte&urut=nama&page=1&limit=5` | **`200 OK`**. Data terfilter kata `"halte"`, urut abjad `reporter_name` A–Z, maksimal 5 item per halaman. |
+| **2** | **Respons memuat total data & info halaman** | `GET` `http://localhost:5000/api/admin/reports/all?urut=terbaru&page=2&limit=2` | **`200 OK`**. Muncul blok `pagination` (`page: 2`, `limit: 2`, `total_data`, `total_pages`, `has_next`, `has_prev: true`). |
+| **3** | **Parameter tidak valid (`limit` > 50) ditolak (`400`)** | `GET` `http://localhost:5000/api/admin/reports/all?limit=100` | **`400 Bad Request`** dengan pesan `"Parameter 'limit' harus bilangan bulat antara 1 sampai 50."`. |
+| **4** | **Parameter tidak valid (`urut` / `page` salah) ditolak (`400`)** | `GET` `http://localhost:5000/api/admin/reports/all?urut=asal&page=-1` | **`400 Bad Request`** dengan pesan validasi parameter yang jelas. |
+
+---
+
+## 3. Skenario Tes BE-3 (Otorisasi & Endpoint Ringkasan pada `subs`)
+
+*Siapkan `<subs_id_milik_A>` (ID langganan milik **User A**).*
+
+| No | Kriteria Selesai BE-3 | Token Auth | Method & URL | Body (JSON) | Hasil yang Diharapkan |
+| --- | --- | --- | --- | --- | --- |
+| **1** | **Tanpa login ditolak (`401`)** | **Kosong / No Auth** | `PUT` `http://localhost:5000/api/subs/<subs_id_milik_A>` | `{"domicile": "Bandung"}` | **`401 Unauthorized`**. |
+| **2** | **Pengguna bukan pemilik ditolak (`403`)** | **Token User B** | `PUT` `http://localhost:5000/api/subs/<subs_id_milik_A>` *(atau `DELETE`)* | `{"domicile": "Jakarta"}` | **`403 Forbidden`** dengan pesan tidak memiliki akses. |
+| **3** | **Pemilik data bisa mengubah (`200`)** | **Token User A** | `PUT` `http://localhost:5000/api/subs/<subs_id_milik_A>` | `{"domicile": "Cileunyi"}` | **`200 OK`**. Data langganan milik User A berhasil diperbarui. |
+| **4** | **Admin bisa mengubah/menghapus (`200`)** | **Token Admin** | `PUT` atau `DELETE` `http://localhost:5000/api/subs/<subs_id_milik_A>` | `{"status": "Active"}` *(jika `PUT`)* | **`200 OK`**. Admin diizinkan mengubah atau menghapus data milik User A. |
+| **5** | **Angka ringkasan sesuai isi database (`200`)** | **Token User A / Admin** | `GET` `http://localhost:5000/api/subs/summary` | *(Kosong)* | **`200 OK`**. Jumlah `total` per `status` (`Pending`, `Active`, `Expired`) dan `total_data` cocok dengan hasil `SELECT status, COUNT(*) FROM subs GROUP BY status;` di MySQL. |
