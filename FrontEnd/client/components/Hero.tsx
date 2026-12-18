@@ -233,7 +233,7 @@ export function Hero() {
                     hover:shadow-primary/40 hover:-translate-y-0.5 transition-all
                     high-contrast:border-2 high-contrast:border-primary">
                   <MapPin className="mr-2 h-5 w-5" />
-                  Cari Rute Sekarang
+                  Masuk Sekarang
                 </Button>
               </Link>
               <Link to="/register">
